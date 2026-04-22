@@ -27,6 +27,8 @@ LABEL_RE = re.compile(r"\b(ARG|CSG|ESG|USS)\b", re.IGNORECASE)
 DEFAULT_PIXELS_PER_DEGREE = 6.386
 DEFAULT_PRIME_MERIDIAN_X = 1023.4
 DEFAULT_EQUATOR_Y = 613.0
+REFERENCE_MAP_WIDTH = 2346
+REFERENCE_MAP_HEIGHT = 1315
 
 
 @dataclass(frozen=True)
@@ -51,8 +53,59 @@ class OcrLine:
         return ((self.left + self.right) / 2, (self.top + self.bottom) / 2)
 
 
+@dataclass(frozen=True)
+class MapCalibration:
+    pixels_per_degree: float
+    prime_meridian_x: float
+    equator_y: float
+
+
 class LocationExtractionError(RuntimeError):
     """Raised when image location extraction fails."""
+
+
+def detect_map_calibration(image: Image.Image) -> MapCalibration:
+    left, top, right, bottom = detect_map_bounds(image)
+    map_width = right - left + 1
+    map_height = bottom - top + 1
+    scale_x = map_width / REFERENCE_MAP_WIDTH
+    scale_y = map_height / REFERENCE_MAP_HEIGHT
+
+    return MapCalibration(
+        pixels_per_degree=DEFAULT_PIXELS_PER_DEGREE * ((scale_x + scale_y) / 2),
+        prime_meridian_x=left + (DEFAULT_PRIME_MERIDIAN_X * scale_x),
+        equator_y=top + (DEFAULT_EQUATOR_Y * scale_y),
+    )
+
+
+def detect_map_bounds(image: Image.Image) -> tuple[int, int, int, int]:
+    rgb = image.convert("RGB")
+    width, height = rgb.size
+    pixels = rgb.load()
+    column_counts = [0] * width
+    row_counts = [0] * height
+
+    for y in range(height):
+        row_count = 0
+        for x in range(width):
+            if is_map_pixel(pixels[x, y]):
+                row_count += 1
+                column_counts[x] += 1
+        row_counts[y] = row_count
+
+    min_column_pixels = max(5, int(height * 0.25))
+    min_row_pixels = max(5, int(width * 0.25))
+    map_columns = [x for x, count in enumerate(column_counts) if count >= min_column_pixels]
+    map_rows = [y for y, count in enumerate(row_counts) if count >= min_row_pixels]
+
+    if not map_columns or not map_rows:
+        return (0, 0, width - 1, height - 1)
+    return (min(map_columns), min(map_rows), max(map_columns), max(map_rows))
+
+
+def is_map_pixel(pixel: tuple[int, int, int]) -> bool:
+    red, green, blue = pixel
+    return not (red > 245 and green > 245 and blue > 245)
 
 
 def detect_markers(image: Image.Image) -> list[Marker]:
@@ -379,20 +432,29 @@ def extract_image_locations(
     *,
     tesseract_cmd: str,
     max_distance: float,
-    pixels_per_degree: float,
-    prime_meridian_x: float,
-    equator_y: float,
+    pixels_per_degree: float | None,
+    prime_meridian_x: float | None,
+    equator_y: float | None,
 ) -> dict[str, list[float]]:
     image = Image.open(image_path).convert("RGB")
+    calibration = detect_map_calibration(image)
     markers = detect_markers(image)
     labels = extract_ocr_lines(image, tesseract_cmd)
     return associate_locations(
         markers,
         labels,
         max_distance=max_distance,
-        pixels_per_degree=pixels_per_degree,
-        prime_meridian_x=prime_meridian_x,
-        equator_y=equator_y,
+        pixels_per_degree=(
+            pixels_per_degree
+            if pixels_per_degree is not None
+            else calibration.pixels_per_degree
+        ),
+        prime_meridian_x=(
+            prime_meridian_x
+            if prime_meridian_x is not None
+            else calibration.prime_meridian_x
+        ),
+        equator_y=equator_y if equator_y is not None else calibration.equator_y,
     )
 
 
@@ -453,20 +515,29 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--pixels-per-degree",
         type=float,
-        default=DEFAULT_PIXELS_PER_DEGREE,
-        help=f"map calibration scale (default: {DEFAULT_PIXELS_PER_DEGREE})",
+        default=None,
+        help=(
+            "map calibration scale; by default this is detected from the image "
+            f"(reference value: {DEFAULT_PIXELS_PER_DEGREE})"
+        ),
     )
     parser.add_argument(
         "--prime-meridian-x",
         type=float,
-        default=DEFAULT_PRIME_MERIDIAN_X,
-        help=f"map calibration x-origin (default: {DEFAULT_PRIME_MERIDIAN_X})",
+        default=None,
+        help=(
+            "map calibration x-origin; by default this is detected from the image "
+            f"(reference value: {DEFAULT_PRIME_MERIDIAN_X})"
+        ),
     )
     parser.add_argument(
         "--equator-y",
         type=float,
-        default=DEFAULT_EQUATOR_Y,
-        help=f"map calibration y-origin (default: {DEFAULT_EQUATOR_Y})",
+        default=None,
+        help=(
+            "map calibration y-origin; by default this is detected from the image "
+            f"(reference value: {DEFAULT_EQUATOR_Y})"
+        ),
     )
     return parser
 

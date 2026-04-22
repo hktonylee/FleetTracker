@@ -6,6 +6,7 @@ from extract_fleet_locations import (
     Marker,
     OcrLine,
     associate_locations,
+    detect_map_calibration,
     detect_markers,
     normalize_label_text,
     pixel_to_lat_lon,
@@ -19,6 +20,17 @@ class FleetLocationExtractionTest(unittest.TestCase):
 
         self.assertEqual(lat, 0.0)
         self.assertEqual(lon, 0.0)
+
+    def test_detect_map_calibration_accounts_for_padding(self):
+        image = Image.new("RGB", (2366, 1345), (255, 255, 255))
+        draw = ImageDraw.Draw(image)
+        draw.rectangle((12, 9, 2357, 1323), fill=(35, 74, 103))
+
+        calibration = detect_map_calibration(image)
+
+        self.assertAlmostEqual(calibration.pixels_per_degree, 6.386, places=3)
+        self.assertAlmostEqual(calibration.prime_meridian_x, 1035.4, places=3)
+        self.assertAlmostEqual(calibration.equator_y, 622.0, places=3)
 
     def test_detect_markers_finds_yellow_diamond(self):
         image = Image.new("RGB", (120, 120), (35, 74, 103))
