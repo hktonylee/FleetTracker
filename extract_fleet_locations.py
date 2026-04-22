@@ -105,7 +105,35 @@ def detect_map_bounds(image: Image.Image) -> tuple[int, int, int, int]:
 
 def is_map_pixel(pixel: tuple[int, int, int]) -> bool:
     red, green, blue = pixel
-    return not (red > 245 and green > 245 and blue > 245)
+    return (
+        is_ocean_pixel(red, green, blue)
+        or is_land_pixel(red, green, blue)
+        or is_yellow_pixel(red, green, blue)
+    )
+
+
+def is_ocean_pixel(red: int, green: int, blue: int) -> bool:
+    return (
+        20 <= red <= 65
+        and 50 <= green <= 100
+        and 75 <= blue <= 130
+        and blue > green
+        and green > red
+    )
+
+
+def is_land_pixel(red: int, green: int, blue: int) -> bool:
+    return (
+        18 <= red <= 60
+        and 18 <= green <= 50
+        and 18 <= blue <= 55
+        and abs(red - green) <= 16
+        and abs(green - blue) <= 20
+    )
+
+
+def is_yellow_pixel(red: int, green: int, blue: int) -> bool:
+    return red > 150 and green > 110 and blue < 110
 
 
 def detect_markers(image: Image.Image) -> list[Marker]:
