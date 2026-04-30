@@ -11,6 +11,7 @@ from fetch_fleet_image import (
     ensure_jpeg,
     extract_entries,
     full_size_wordpress_url,
+    update_latest_symlink,
 )
 
 
@@ -80,6 +81,22 @@ class FleetImageParserTest(unittest.TestCase):
             result = download_entry(entry, Path(tmpdir), 1, overwrite=False, delay=0)
 
         self.assertIsNone(result)
+
+    def test_update_latest_symlink_replaces_existing_link(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            first_image = root / "images" / "2026-04-20.jpg"
+            second_image = root / "images" / "2026-04-27.jpg"
+            first_image.parent.mkdir()
+            first_image.write_bytes(b"first")
+            second_image.write_bytes(b"second")
+            link_path = root / "latest_fleet_image.png"
+
+            update_latest_symlink(first_image, link_path=link_path)
+            update_latest_symlink(second_image, link_path=link_path)
+
+            self.assertTrue(link_path.is_symlink())
+            self.assertEqual(link_path.readlink(), Path("images/2026-04-27.jpg"))
 
     def test_ensure_jpeg_converts_png_bytes(self):
         png_bytes = BytesIO()

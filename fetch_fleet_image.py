@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import io
+import os
 import re
 import sys
 import tempfile
@@ -18,6 +19,7 @@ from urllib.request import Request, urlopen
 
 
 CATEGORY_URL = "https://news.usni.org/category/fleet-tracker"
+LATEST_LINK = Path("latest_fleet_image.png")
 USER_AGENT = (
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/120.0 Safari/537.36"
@@ -191,6 +193,24 @@ def write_atomic(path: Path, data: bytes) -> None:
     path.chmod(0o644)
 
 
+def update_latest_symlink(
+    image_path: Path, *, link_path: Path = LATEST_LINK
+) -> None:
+    link_parent = link_path.parent
+    if str(link_parent) not in ("", "."):
+        link_parent.mkdir(parents=True, exist_ok=True)
+
+    absolute_image = image_path.resolve()
+    absolute_parent = link_parent.resolve()
+    target = Path(os.path.relpath(absolute_image, start=absolute_parent))
+    temporary_link = link_path.with_name(f".{link_path.name}.tmp")
+    if temporary_link.exists() or temporary_link.is_symlink():
+        temporary_link.unlink()
+    temporary_link.symlink_to(target)
+    temporary_link.replace(link_path)
+    print(f"Updated {link_path} -> {target}")
+
+
 def download_entry(
     entry: TrackerEntry,
     output_dir: Path,
@@ -221,7 +241,12 @@ def fetch_latest(
         raise FleetTrackerError(f"no Fleet and Marine Tracker posts found at {CATEGORY_URL}")
 
     latest = entries[0]
-    return download_entry(latest, output_dir, timeout, overwrite=overwrite, delay=delay)
+    output_path = output_dir / f"{latest.date}.jpg"
+    saved_path = download_entry(
+        latest, output_dir, timeout, overwrite=overwrite, delay=delay
+    )
+    update_latest_symlink(saved_path or output_path)
+    return saved_path
 
 
 def fetch_all(output_dir: Path, timeout: int, *, overwrite: bool, delay: float) -> list[Path]:
@@ -262,6 +287,11 @@ def fetch_all(output_dir: Path, timeout: int, *, overwrite: bool, delay: float) 
                 continue
             if saved_path:
                 saved_paths.append(saved_path)
+
+    if seen_dates:
+        latest_path = output_dir / f"{max(seen_dates)}.jpg"
+        if latest_path.exists():
+            update_latest_symlink(latest_path)
 
     print(f"Downloaded {len(saved_paths)} image(s); discovered {len(seen_dates)} post(s).")
     if failures:
