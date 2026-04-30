@@ -6,6 +6,7 @@ import unittest
 from PIL import Image
 
 from fetch_fleet_image import (
+    LATEST_LINK,
     archive_page_urls,
     download_entry,
     ensure_jpeg,
@@ -90,13 +91,16 @@ class FleetImageParserTest(unittest.TestCase):
             first_image.parent.mkdir()
             first_image.write_bytes(b"first")
             second_image.write_bytes(b"second")
-            link_path = root / "latest_fleet_image.png"
+            link_path = root / "latest_fleet_image.jpg"
 
             update_latest_symlink(first_image, link_path=link_path)
             update_latest_symlink(second_image, link_path=link_path)
 
             self.assertTrue(link_path.is_symlink())
             self.assertEqual(link_path.readlink(), Path("images/2026-04-27.jpg"))
+
+    def test_latest_link_uses_jpg_extension(self):
+        self.assertEqual(LATEST_LINK, Path("latest_fleet_image.jpg"))
 
     def test_ensure_jpeg_converts_png_bytes(self):
         png_bytes = BytesIO()

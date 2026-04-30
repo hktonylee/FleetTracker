@@ -19,7 +19,7 @@ from urllib.request import Request, urlopen
 
 
 CATEGORY_URL = "https://news.usni.org/category/fleet-tracker"
-LATEST_LINK = Path("latest_fleet_image.png")
+LATEST_LINK = Path("latest_fleet_image.jpg")
 USER_AGENT = (
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/120.0 Safari/537.36"
