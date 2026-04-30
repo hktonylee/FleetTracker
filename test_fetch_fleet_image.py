@@ -12,7 +12,7 @@ from fetch_fleet_image import (
     ensure_jpeg,
     extract_entries,
     full_size_wordpress_url,
-    update_latest_symlink,
+    update_latest_image,
 )
 
 
@@ -83,7 +83,7 @@ class FleetImageParserTest(unittest.TestCase):
 
         self.assertIsNone(result)
 
-    def test_update_latest_symlink_replaces_existing_link(self):
+    def test_update_latest_image_replaces_existing_copy(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             root = Path(tmpdir)
             first_image = root / "images" / "2026-04-20.jpg"
@@ -91,16 +91,16 @@ class FleetImageParserTest(unittest.TestCase):
             first_image.parent.mkdir()
             first_image.write_bytes(b"first")
             second_image.write_bytes(b"second")
-            link_path = root / "latest_fleet_image.jpg"
+            latest_path = root / "images" / "latest.jpg"
 
-            update_latest_symlink(first_image, link_path=link_path)
-            update_latest_symlink(second_image, link_path=link_path)
+            update_latest_image(first_image, latest_path=latest_path)
+            update_latest_image(second_image, latest_path=latest_path)
 
-            self.assertTrue(link_path.is_symlink())
-            self.assertEqual(link_path.readlink(), Path("images/2026-04-27.jpg"))
+            self.assertFalse(latest_path.is_symlink())
+            self.assertEqual(latest_path.read_bytes(), b"second")
 
     def test_latest_link_uses_jpg_extension(self):
-        self.assertEqual(LATEST_LINK, Path("latest_fleet_image.jpg"))
+        self.assertEqual(LATEST_LINK, Path("images/latest.jpg"))
 
     def test_ensure_jpeg_converts_png_bytes(self):
         png_bytes = BytesIO()

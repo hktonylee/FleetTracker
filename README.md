@@ -1,9 +1,9 @@
 # FleetTracker
 
 Fetches USNI News Fleet and Marine Tracker images into `images/YYYY-MM-DD.jpg`.
-The latest downloaded tracker image is also exposed at `latest_fleet_image.jpg`.
+The latest downloaded tracker image is also copied to `images/latest.jpg`.
 
-![Latest Fleet Tracker image](latest_fleet_image.jpg)
+![Latest Fleet Tracker image](images/latest.jpg)
 
 ## Usage
 
